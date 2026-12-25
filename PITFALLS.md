@@ -2,13 +2,13 @@
 
 *← [Back to the procedure](README.md)*
 
-Seven failure modes that the [procedure](README.md) is built to prevent, each with a detection method and the cost of missing it.
+Ten failure modes that the [workflow](README.md) is built to prevent, each with a detection method and the cost of missing it. Pitfalls 1–7 were found in the pilot; 8–10 were found in full-corpus coding.
 
-They share one property: **a single coder plus human review cannot find any of them.** Not because the reviewer is careless — because each failure is internally consistent with the rules as written, so checking the output against the codebook returns "correct."
+Pitfalls 1–7 share one property: **a single coder plus human review cannot find any of them.** Not because the reviewer is careless — because each failure is internally consistent with the rules as written, so checking the output against the codebook returns "correct."
 
-Every number below comes from one study: 163 coded units from Chinese-language government documents of a regulatory review process, September 2026, Claude as the production coder, ChatGPT (GPT-5.6) and Gemini (3.1 Pro) as independent validators. One corpus, one language, two vendors. Treat the numbers as existence proofs, not as effect sizes.
+Every number below comes from one study: Chinese-language government documents of an environmental review process. Pitfalls 1–7: a 163-unit pilot, September 2026. Pitfalls 8–10: the full corpus of 1,450 units from 8 cases, September–December 2026. Claude as the production coder, ChatGPT (GPT-5.6) and Gemini (3.1 Pro) as independent validators. One corpus, one language, two vendors. Treat the numbers as existence proofs, not as effect sizes.
 
-Each section describes one failure and how to check for it. The procedure that puts those checks in order is in the **[README](README.md)**.
+Each section describes one failure and how to check for it. The workflow that puts those checks in order is in the **[README](README.md)**.
 
 ---
 
@@ -20,7 +20,7 @@ With no cell for that case, it collapses into the nearest one. Here it collapsed
 
 **Detection.** For each coded value, write the sentence "the evidence for this is ___." If one of your values completes that sentence with "there is none," it is doing double duty. Then count: of the units assigned the suspect value, how many have a quotable piece of evidence in the record?
 
-**Observed.** Of 91 units coded `not adopted`, 22 (24%) carried explicit refusal with reasons. The other 69 (76%) had no trace of any kind. Adding `no traceable outcome` as a fourth value moved agreement with an independent coder from **8.7% to 90%**.
+**Observed.** Of 91 units coded `not adopted`, 22 (24%) carried explicit refusal with reasons. The other 69 (76%) had no trace of any kind. In the first outside test, agreement on this dimension was 8.7% (2 of 23 units). After `no traceable outcome` was added as a fourth value, the next test gave 90% (18 of 20). Documents and test model also changed between the two, so the gain cannot be credited to the new value alone; over the full 100-unit test, agreement was 65%.
 
 **Cost of missing it.** The original distribution supported the finding "76% of demands were rejected." That finding was an artifact of a missing cell.
 
@@ -94,6 +94,8 @@ The quoted text then never passes through the model at all. It is a slice of the
 
 **Detection, if you already have model-emitted quotes.** For each one, check that it occurs in the source file as an exact substring after whitespace normalization. Anything that fails is either a paraphrase or an extraction error; both matter.
 
+**In production.** For tables that span pages and cells, locating by offset became brittle. The full corpus instead had the coder copy each quote verbatim and a program check every one for an exact match in the source; any miss went back. Either way, the rule is the same: no quote enters the dataset until it has been checked against the source, by program wherever the source has a text layer and by eye for scanned pages.
+
 **Observed.** Before the boundary rules, 23 of 163 evidence quotes contained a table field delimiter, meaning they had run past the cell boundary into an adjacent cell — in several cases absorbing the *next* unit's text into the current unit's evidence, which inflates how responsive the record appears. After: 0 of 163.
 
 ---
@@ -109,7 +111,7 @@ Units from one document share context, and often share a single response. Split 
 **If it fails, there are two legitimate options and one that is not.**
 
 - **Record the gaps as limitations** and keep the codebook as it stands.
-- **Revise, then test again on new clean data.** The held-out set is spent the moment you revise in response to it — you cannot un-see it — so the re-test needs data the codebook has never been shaped by. The first production batch is the natural source, provided the *test coder* codes it; see the [README](README.md), step 5.
+- **Revise, then test again on new clean data.** The held-out set is spent the moment you revise in response to it — you cannot un-see it — so the re-test needs data the codebook has never been shaped by. The first production batch is the natural source, provided the *test coder* codes it; see gate 2 in the [README](README.md).
 - **Not legitimate:** revise, and re-test on the same held-out set. That is fitting with extra steps.
 
 **Observed.** 100 units were used for revision; 63 were never used for it. (The 63 were held out at unit level, after initial pilot coding — looser than the by-document split above.) Measured on the 63:
@@ -150,9 +152,39 @@ Report two separate figures and never merge them: researcher-vs-production-coder
 
 ---
 
+## 8. A category tree built on one case will not fit the next
+
+A pilot on one case produces a tidy second-level category list. It feels like a finding about the domain. It is a finding about that case.
+
+**Observed.** The pilot produced 37 second-level categories from one road project. The first new case, an industrial park, raised water allocation, farmland and jobs; none had a home, and three new categories were needed after a single case. Forcing them into the nearest existing category would have made every later case look like the first.
+
+**The fix.** Code only the level that theory fixes in advance (here: environmental, procedural, distributive). Have the coder write a short, source-faithful label for each unit. When all cases are coded, induce the finer categories from all labels at once, and publish the mapping from labels to categories. This is the ordinary first-cycle / second-cycle distinction of qualitative coding (Saldaña), applied to machine coding. The broad level is then a coding decision with its own agreement rate; the fine level is an analytic product you report as such.
+
+---
+
+## 9. "Who counts" is a coding decision
+
+Most codebooks define categories carefully and the population loosely: "claims raised by the public", "minority voices". Then the corpus contains a committee member speaking at a site visit, or an agency of the same government that is the developer.
+
+**Observed.** After coding was complete, a check of speakers' roles found 9 units from members of the deciding committee and 89 from agencies belonging to the developer's own government, all coded as if they were outside voices. Excluding them was correct by the study's own definition, but because it happened after coding it had to be reported as a post-coding clarification, with counts and with its effect on each result.
+
+**Detection.** List every distinct speaker and its role before production coding, and write a rule for every role that could go either way. Keep a flag column for doubtful speakers (here: agency / unknown / other) so the analysis can be run with and without them.
+
+---
+
+## 10. "No evidence" depends on how hard you looked
+
+A value like *no traceable outcome* is honest only relative to a search. Search further and part of it turns into *adopted* or *not adopted*.
+
+**Observed.** A follow-up search of later records for the anchor case changed 29 of 45 such units: 14 to not adopted, 11 to partially adopted, 4 to fully adopted. The comparison cases did not get the same search, so outcome distributions across cases were no longer comparable: the anchor case now looked like the most frequent rejecter, which was an artefact of search depth.
+
+**The fix.** Define the search scope for this value in the codebook (which later documents, which sources) and apply it to every case alike. If that is not possible, compare cases only on dimensions the search does not touch, or on merged values (for example, adopted vs not adopted plus untraceable), and say why.
+
+---
+
 ## What this does not tell you
 
-Everything above was observed in one corpus, one language, four document types, with models current in September 2026. The detection methods should transfer; the magnitudes should not be assumed to.
+Everything above was observed in one corpus, one language, six document types, with models current in September–December 2026. The detection methods should transfer; the magnitudes should not be assumed to.
 
 Three gaps were left open rather than papered over, and remain open: a criterion for distinguishing proposals from pure inquiries was applied inconsistently in both directions; the boundary between full and partial outcomes was never defined; and the basis for category assignment — by the action demanded, or by the topic discussed — was used consistently in practice but never written down. Each is visible in the section 6 numbers.
 

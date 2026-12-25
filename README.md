@@ -1,218 +1,114 @@
-# A pilot procedure for LLM-assisted qualitative coding
+# A codebook-first workflow for LLM-assisted qualitative coding
 
-*[日本語の概要](README.ja.md)* · *[Seven pitfalls in detail](PITFALLS.md)* · *[Rule checker: scan.py](scan.py)*
+*[日本語の概要](README.ja.md)* · *[Ten pitfalls in detail](PITFALLS.md)* · *[Rule checker: scan.py](scan.py)*
 
-## The question
+**Use an LLM to code a large text corpus, and end up with a dataset you can defend.** The model does the volume; the researcher writes the rules, checks a sample and decides every hard case; programs check what rules can express. This page describes the workflow as it should be run. It was rewritten after a full study (1,450 coded units, 8 cases) that did not follow it perfectly; [the gaps are listed below](#where-the-study-fell-short-of-this-workflow).
 
-A thousand documents, a hundred million characters, to be coded on several dimensions at once. The result should be a table: every unit, every dimension, a value in each cell.
+**Start here:** write your scope rules and value sets (gates 0–1), code a small pilot, then try `python scan.py example/sample.csv --codes example/codes.txt` to see what the rule checker catches.
 
-How? By hand, it will not finish. With an AI, it will — but the AI has to code *according to something*.
+---
 
-The tempting answer is a **prompt**. The answer here is a **codebook**: a set of written rules that says what a unit is, which categories exist, and what each value means. A prompt is something you adjust until the output looks right. A codebook is a research instrument — versioned, tested, and shown to work for someone who did not write it.
+## The idea in one paragraph
 
-This procedure builds such a codebook in a pilot, and then uses it for production coding.
-
-## Notation
-
-| | |
-|---|---|
-| **CB** | codebook |
-| **CB(n)** | the *n*-th version of the codebook |
-| **R(n)** | the *n*-th revision round |
-| **Coding result(n)** | the *n*-th set of coded data |
-
-The codebook passes through four versions. Each is produced by a specific step, and its number says where it stands:
-
-| version | produced by | status |
-|---|---|---|
-| **CB(1)** | step 1, from theory | first draft |
-| **CB(2)** + coding result(1) | step 2, revision round R(1) | agrees with the researcher |
-| **CB(3)** | step 4, revision round R(2) | *final?* — agrees with a stranger; not yet tested on unseen data |
-| **CB(4)** | step 5 | **final** |
-
-## One loop, run four times
-
-The whole method is one loop — **code → check → revise** — run four times. What changes each time is **who checks** and **on what data**. Each run is more independent than the last.
-
-| loop | where | who codes | who checks | data | what it tests |
-|---|---|---|---|---|---|
-| **A** · R(1) | step 2 | initial coder | researcher | development | does the coding match the researcher's intent? |
-| **B** · R(2) | step 4 | test coder | against the researcher | development | does the codebook's *text* produce that intent? |
-| **C** | step 5, only if it fails | test coder | against the researcher | **new** clean data | does the revised codebook hold on data it has never seen? |
-| **D** | production | initial coder | researcher, 30% sample | production | is production coding correct? |
+A prompt is something you tune until the output looks right. A **codebook** is a research instrument: written rules for what a unit is and what each value means, versioned and shown to work for someone who did not write it. The workflow is a series of **six gates**. Each gate answers one question, and you do not pass it until you can show the answer. Everything else (batch sizes, which model, how many rounds) is detail in service of the gates.
 
 ```mermaid
-flowchart TD
-    S0["Step 0 · hold out one third, by document"]
-    S1["Step 1 · from theory → CB(1)"]
-    S2["Step 2 · Loop A · R(1)<br/>initial coder ⇄ researcher<br/>→ CB(2), coding result(1)"]
-    S3["Step 3 · problem: is it reproducible?<br/>give CB(2) to a stranger AI"]
-    S4["Step 4 · Loop B · R(2)<br/>bring the letter to the intent<br/>→ CB(3), final?"]
-    S5{"Step 5 · final test<br/>on the held-out third"}
-    L["record the gaps as limitations"]
-    C["Loop C · revise,<br/>re-test on new clean data"]
-    F["CB(4) · final"]
-    P["Part II · production coding<br/>Loop D · 30% audit"]
-
-    S0 --> S1 --> S2 --> S3 --> S4 --> S5
-    S5 -- "pass" --> F
-    S5 -- "fail" --> L --> F
-    S5 -- "fail" --> C --> F
-    F --> P
+flowchart LR
+    G0["0 · Scope<br/>what is a unit?<br/>who counts?"] --> G1["1 · Instrument<br/>do the rules say<br/>what you mean?"]
+    G1 --> G2["2 · Transfer<br/>do they work for<br/>someone else, on new data?"]
+    G2 --> G3["3 · Production<br/>is every unit<br/>coded correctly enough?"]
+    G3 --> G4["4 · Freeze<br/>is the dataset fixed<br/>and every change traceable?"]
+    G4 --> G5["5 · Conclusions<br/>would the findings survive<br/>reasonable changes?"]
+    G3 -. "new case or material type" .-> G2
 ```
 
+## The six gates
+
+| gate | question | how you show it | pass condition |
+|---|---|---|---|
+| **0 · Scope** | What is one unit? Whose statements count? What is out? | Written boundary rules with examples, applied to a pilot sample | No unit in the pilot needs a rule that is not written down |
+| **1 · Instrument** | Do the rules say what you mean? | An LLM (the **initial coder**) codes a pilot; you check every unit and revise | You agree with the coding, and every value has a defined kind of evidence, including "no evidence either way" |
+| **2 · Transfer** | Do the rules work for someone who did not write them, on data they were not fitted to? | A different model (the **test coder**) gets the codebook text only and codes held-out documents; you compare with your own baseline | Agreement meets thresholds fixed in advance, or each gap is recorded as a limitation |
+| **3 · Production** | Is every unit coded correctly enough? | Program scan of all units; researcher audit of a stratified ~30% sample plus every boundary case | Audit agreement meets thresholds per material type; systematic errors are fixed in the whole stratum |
+| **4 · Freeze** | Is the dataset fixed, and can every change be traced? | One master table built by script; every change is a logged decision; corrections are applied by rerunning the script | Anyone can rebuild the table from sources plus the decision log |
+| **5 · Conclusions** | Would the findings survive reasonable changes in judgment? | Sensitivity checks: how many recodes would flip each conclusion; drop one case at a time; move each boundary | The direction of each finding holds, or the reported finding is narrowed |
+
+**Who does what.**
+
+| role | does | never does |
+|---|---|---|
+| **researcher** | writes the codebook, sets thresholds, audits, decides every escalated case | hand-codes the full corpus (that is the coder's job; it is less consistent by hand) |
+| **initial coder** (LLM) | codes everything, in small isolated batches; settles routine doubts by the written rules and earlier decisions | changes a rule |
+| **test coder** (a different LLM) | codes from the codebook text alone, for gate 2 | contributes to the dataset |
+| **programs** | cut and verify quotes, scan every unit for rule violations, build the master table, compute every number | make judgments |
+
 ---
 
-# Part I · Pilot
+## What each gate guards against
 
-## Step 0 — Take one third for the final pilot verification
+**Gate 0 — decide "who counts" before coding.** The hardest exclusions are not about content but about speakers: in a review process, is a committee member a participant or a decision-maker? Is an agency of the developer's own government a "minority voice"? Settled after coding, each answer moves dozens of units and looks like tuning. → [Pitfall 9](PITFALLS.md#9-who-counts-is-a-coding-decision)
 
-From the full collection, draw a pilot sample stratified by material type. **Before any coding**, set one third aside, in the same proportions. It is not opened until step 5.
+**Gate 1 — complete value sets.** For every value, finish the sentence *"the evidence for this is ___."* A value whose honest answer is "none" is absorbing cases that need a value of their own. In the study, agreement on the outcome dimension was **2 of 23 units** in the first outside test. After *no traceable outcome* was added, the next test gave **18 of 20**. The two tests used different documents and different models, so the added value explains part of that change, not provably all of it; across the full 100-unit test the figure was 65%. → [Pitfall 1](PITFALLS.md#1-your-value-domain-is-missing-the-cell-for-no-evidence-either-way)
 
-> e.g. 1,000 documents → pilot of 27: type A 18, type B 9.
-> Held out for the final verification: 9 (A 6, B 3).
-> Used for development: 18 (A 12, B 6).
+**Gate 1 — code the broad level, induce the fine level later.** Fix only what theory gives you (here: three claim types, three acknowledgement levels, five outcome values). Let the finer categories emerge from all coded units at the end. A category tree built on one case did not fit the very next one. → [Pitfall 8](PITFALLS.md#8-a-category-tree-built-on-one-case-will-not-fit-the-next)
 
-- **Whole documents, not units.** Units from one document share context and often share a single response. Split at unit level, and a rule learned from one unit is effectively tested on its sibling.
-- **Stratified by type**, because different types of material produce different mistakes. A held-out set that lacks a type cannot test it.
-- **Fix the pass thresholds now**, one per coding dimension. A threshold set after seeing results is not a threshold.
+**Gate 2 — the letter must carry the intent.** You and the initial coder both read the codebook by its intention, so a consistent misreading passes your check. Only a coder holding the text alone can test the text. Hold out whole documents, not units, and test once. Run gate 2 again for every new case or material type: the first new case in the study missed the threshold on all three dimensions and led to the codebook's last revision. → [Pitfalls 2](PITFALLS.md#2-a-self-consistent-error-looks-like-a-correct-one), [6](PITFALLS.md#6-validating-a-codebook-on-the-data-that-shaped-it-measures-nothing), [7](PITFALLS.md#7-two-models-agreeing-is-not-intercoder-reliability)
 
-## Step 1 — From theory, preset the values → CB(1)
+**Gate 3 — let programs find what samples cannot.** Defects that come from one rule cluster; a 30% sample misses them. A full scan found 36 problems the audit never saw. Quotes are always verified by program against the source, whoever produced them. → [Pitfalls 3](PITFALLS.md#3-running-batches-in-one-session-changes-the-output), [4](PITFALLS.md#4-sampling-audits-cannot-see-systematic-defects), [5](PITFALLS.md#5-a-quote-that-passed-through-the-model-is-not-a-quote)
 
-Derive the coding dimensions and their values from your theoretical framework — e.g. claim type; whether the claim was acknowledged (ACK); whether it was adopted (ADO). This is a small, initial codebook: **CB(1)**.
+**Gate 3 — escalate only what the rules cannot settle.** The coder resolves routine doubts by the written rules and by earlier decisions on similar units, and records which. Only genuinely undecidable cases reach the researcher. Passing every doubt upward turns the audit back into hand-coding.
 
-Check each value set for a missing cell. For each value, complete *"the evidence for this is ___."* A value that would honestly complete it with *"there is none"* is absorbing cases that need a value of their own. → [Pitfall 1](PITFALLS.md#1-your-value-domain-is-missing-the-cell-for-no-evidence-either-way)
+**Gate 4 — no edits by hand.** The table is an output, not a document. A correction is a new line in the decision log and a rerun. In the study, 134 units in the final table carry a logged researcher decision.
 
-## Step 2 — Loop A: initial coder codes, you check, revise → CB(2)
+**Gate 4 — search evenly.** "No traceable outcome" means "not found", and what is found depends on how far you looked. If one case gets a follow-up search of later records, either every case gets it or comparisons across cases are flagged. → [Pitfall 10](PITFALLS.md#10-no-evidence-depends-on-how-hard-you-looked)
 
-An AI — the **initial coder** — codes the development set. You check it. Code ⇄ revise, for several rounds. This is revision round **R(1)**.
+**Gate 5 — report how fragile each finding is.** For a claim like "category A outnumbers category B", report how many units would have to move for it to fail. Drop each case in turn. Move each contested boundary. Report the direction, not significance tests: the units are not a random sample.
 
-The output is **CB(2)** and **coding result(1)**.
+---
 
-- Give the coder the **full codebook, verbatim**. A summary you write yourself leaves out exactly the rules you thought minor.
-- One batch per **fresh session**. → [Pitfall 3](PITFALLS.md#3-running-batches-in-one-session-changes-the-output)
+## The verification record
 
-## Step 3 — A problem: you cannot show CB(2) is reproducible
+![Agreement at each verification check](verification_agreement.png)
 
-**Why.** You and the initial coder both took part in designing the codebook. You both read it by its **intention**. If the coder makes the same mistake every time, you — reading the same intention into the same rules — will see nothing wrong. A consistent mistake is hard to find. → [Pitfall 2](PITFALLS.md#2-a-self-consistent-error-looks-like-a-correct-one)
+Panel a is reproducibility: a test model holding only the codebook text, against the researcher's baseline. In the pilot only acknowledgement passed, and claim type was measured on 37 fine categories rather than the three broad ones used later. In the first new case nothing passed. Those figures are measured against a baseline the researcher corrected in a blind re-judgment of the disputed units; against the uncorrected baseline they were 58.5% (claim type), 68.3% (acknowledgement) and 56.1% (outcome). The lines show the thresholds of the full study. Panel b is the researcher's audit of production coding, by material type. One result fell below threshold (outcome on briefing responses, 86.1%); the errors ran in one direction, *not adopted* coded as *no traceable outcome*, so every unsampled *no traceable outcome* unit in that material was rechecked. The two kinds of figure measure different things and are never merged. Neither is intercoder reliability, and no kappa is computed.
 
-And it matters, for two reasons:
+---
 
-1. In production, only a sample is checked. The rest is governed by the text of the codebook and nothing else.
-2. Anyone replicating the study has only the text.
+## Practical settings that worked
 
-So the real question is **how to get from intention to letter**: does the text alone produce the coding you intend?
+- **Batches of 16–20 units, each in a fresh context** (separate sessions or sub-agents). In one long session the coder starts copying its own earlier answers.
+- **Pin one model for production** and record it. Changing models midway is changing coders.
+- **Give the coder the full codebook, verbatim.** A summary drops exactly the rules you thought minor.
+- **Check each case or material type as it finishes**, not all at the end.
+- **Thresholds per dimension, fixed before the test they judge** (90 / 90 / 88% for the full study).
 
-**Verification.** Give the codebook to a **stranger AI** — the **test coder**: a different model that took no part in writing it, holding the codebook text and nothing else. Compare what it does with what you did:
+## Where the study fell short of this workflow
 
-| what | in this example |
+The workflow is partly a list of things learned too late. What the study itself did not do:
+
+- **Gate 0 came last.** Speaker roles were checked after coding, and 98 units were then excluded.
+- **The hold-out was not clean.** The 63 pilot units were set aside unit by unit after initial coding, not as whole documents beforehand.
+- **Gate 2 was run once after the pilot, not for every new case.** The remaining cases were covered by the researcher's audit only, and the last two rule changes were never tested by an outside model.
+- **The audit was not blind.** The researcher saw the model's coding while checking it, which tends to raise agreement.
+- **The search was uneven.** Only the anchor case got a follow-up search for outcomes.
+
+---
+
+## What changed from the first version of this repository
+
+The [first version](archive/2026-10-first-version/README.md) (October 2026) was written after a 163-unit pilot. Running the full corpus showed what it missed:
+
+| first version | this version |
 |---|---|
-| **analysis unit** — finding and positioning the text | which passages count as one claim |
-| **category assigning** | claim type |
-| **value tagging** | ACK, ADO |
-
-Compare the units first. If the two of you cut the text differently, agreement on the rest means nothing.
-
-> **In one study,** the outcome dimension had three values — adopted, partly adopted, not adopted — all of which assume the record says something. Most often it said nothing, and those cases had been coded *not adopted*. The researcher had checked every one and seen no problem. The test coder disagreed on its first run. Adding a value for *no traceable outcome* moved agreement from **8.7% to 90%**.
-
-## Step 4 — Loop B: revise again, bring the letter to the intention → CB(3)
-
-Code ⇄ revise once more, now driven by the test coder's disagreements. This is revision round **R(2)**. The aim: **letter ≈ intention**.
-
-Sort each disagreement before acting on it:
-
-| kind | means | action |
-|---|---|---|
-| the test coder misread a clear rule | the codebook is fine | none |
-| the rule is ambiguous | two readings are defensible | clarify |
-| the rule is missing | the case is not covered | add |
-| the value set is incomplete | no value fits | add a value |
-
-The output is **CB(3) — final?** The question mark is deliberate: it agrees with a stranger, but only on data it was revised against.
-
-## Step 5 — Use the held-out third for the final test
-
-The third set aside in step 0 has never shaped the codebook. It is clean data. Compare two results on it:
-
-1. **the test coder's coding** — CB(3) text only;
-2. **the researcher's baseline** — either the researcher's own coding, or **the initial coder's coding fully checked by the researcher** (the more practical route).
-
-Two conditions keep the comparison valid:
-
-- **Settle the baseline first.** If you see the test coder's answers before settling your own, your baseline drifts toward them.
-- **The test coder must not have seen these documents.** If the one in step 3 read any of them, use a different one.
-
-Compare per dimension and per material type — different types, different mistakes.
-
-**Result:**
-
-- **Passes the threshold →** CB(3) is confirmed as **CB(4)**, the final codebook.
-- **Does not pass →** two options:
-  - **Take it as a limitation.** Record the gaps; change no rule. CB(3) plus the recorded limitations becomes **CB(4)**.
-  - **Loop C: revise again, then test again on new clean data.** The held-out third is spent once you revise in response to it. New clean data comes from production coding: have the **test coder** code a slice of it (40–60 units is enough). The revised version, once it passes, is **CB(4)**.
-  - *Not an option:* revise, then re-test on the same third.
-
-> **In one study.** 63 held-out units. ACK 90.5%, claim type 71.4%, ADO 69.8%. Two of three fell short; three gaps in the rules were found. The limitation route was taken: CB(4) changed no rule and added the gaps to the record.
-
----
-
-# Part II · Production coding
-
-**Two roles:** the researcher and the initial coder. The test coder is retired.
-
-1. **The initial coder codes** everything, with CB(4).
-2. **Loop D: the researcher checks a 30% sample**, stratified by material type.
-
-**Result:**
-
-- **Pass →** accept.
-- **No pass →**
-  - **systemic** — the same kind of disagreement recurs within a type or dimension: **check that stratum completely, and revise the codebook** (a new version);
-  - **random** — scattered, no pattern: **correct case by case**.
-
-Two additions make Loop D work:
-
-- **Before the human check, scan every unit by program** for what a rule can express — quotes spilling across table cells, codes outside the permitted list, a value that requires evidence recorded without any. A sample cannot find these: they cluster. → [Pitfall 4](PITFALLS.md#4-sampling-audits-cannot-see-systematic-defects) · [scan.py](scan.py)
-- **Check type by type as each finishes**, not all at the end. A systemic failure then shows up after sixty units instead of a thousand.
-
-Production coding is also the largest out-of-sample test of the codebook: none of its data shaped the rules. But Loop D compares the researcher with the initial coder, who knows the intention — so it measures **accuracy**, not reproducibility. Reproducibility is what steps 3–5 established.
-
-## Note: heavy coding work
-
-- **Small batches, about 20 units each, in separate, independent contexts** — an API loop, or separate subtasks. In one continuous session, the coder starts copying its own earlier answers. → [Pitfall 3](PITFALLS.md#3-running-batches-in-one-session-changes-the-output)
-- **Quotes by locator.** The coder outputs only the first 15–30 characters of each passage; a program cuts the quote from the source file by character position. The quote never passes through the model. → [Pitfall 5](PITFALLS.md#5-a-quote-that-passed-through-the-model-is-not-a-quote)
-- **Pin the model** and record its name. Changing it midway is changing the coder.
-- **A material type the pilot never covered** gets a small test-coder check (Loop C on that type) before production continues on it.
-
----
-
-## Is this intercoder reliability?
-
-**No, and no kappa is computed.** Two LLMs share most of their training data; they are not the independent judges kappa assumes. The test coder's agreement with the researcher is used for one purpose only: to test whether the codebook **transmits** — whether its text alone produces the intended coding. → [Pitfall 7](PITFALLS.md#7-two-models-agreeing-is-not-intercoder-reliability)
-
-Report two figures, never merged:
-
-| figure | between | measures |
-|---|---|---|
-| audit disagreement | researcher vs initial coder (Loop A, D) | how much the researcher corrected |
-| reproducibility | researcher baseline vs test coder (Loop B, C, step 5) | whether the codebook works for someone else |
-
----
-
-## Seven pitfalls this procedure guards against
-
-Each has its own section in **[PITFALLS.md](PITFALLS.md)**, with how to detect it and what missing it costs.
-
-1. [Your value domain is missing the cell for "no evidence either way"](PITFALLS.md#1-your-value-domain-is-missing-the-cell-for-no-evidence-either-way)
-2. [A self-consistent error looks like a correct one](PITFALLS.md#2-a-self-consistent-error-looks-like-a-correct-one)
-3. [Running batches in one session changes the output](PITFALLS.md#3-running-batches-in-one-session-changes-the-output)
-4. [Sampling audits cannot see systematic defects](PITFALLS.md#4-sampling-audits-cannot-see-systematic-defects)
-5. [A quote that passed through the model is not a quote](PITFALLS.md#5-a-quote-that-passed-through-the-model-is-not-a-quote)
-6. [Validating a codebook on the data that shaped it measures nothing](PITFALLS.md#6-validating-a-codebook-on-the-data-that-shaped-it-measures-nothing)
-7. [Two models agreeing is not intercoder reliability](PITFALLS.md#7-two-models-agreeing-is-not-intercoder-reliability)
+| A chronology: codebook versions CB(1)–CB(4), loops A–D | Six gates, each with a question and a pass condition |
+| Categories fixed from theory and the pilot | Broad level fixed; fine level induced after coding |
+| Transfer tested once, in the pilot | Transfer retested for each new case or material type |
+| Scope of "who counts" not addressed | Gate 0, before any coding |
+| Data handling not addressed | Gate 4: script-built table, decision log, even search depth |
+| Ends at production coding | Gate 5: robustness of the conclusions |
 
 ---
 
 ## Where the examples come from
 
-One study: 163 coded units from Chinese-language government documents of a regulatory review, September 2026. Initial coder: Claude. Test coders: ChatGPT (GPT-5.6) and Gemini (3.1 Pro). One corpus, one language. **The procedure should transfer; the numbers should not be assumed to.**
+One study: Chinese-language government records of environmental impact review, 8 cases, 6 material types, 1,450 coded units, coded September–December 2026. Initial coder: Claude (Opus 5.5 for the full corpus). Test coders: Gemini 3.1 Pro and ChatGPT (GPT-5.6, as reported by the app). One language, one policy domain. **The gates should transfer; the numbers should not be assumed to.** Substantive findings will be added after the thesis is examined.
